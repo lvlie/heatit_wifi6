@@ -39,15 +39,21 @@ class HeatitWiFi6Entity(CoordinatorEntity[DataUpdateCoordinator[dict[str, Any]]]
         data = self.coordinator.data or {}
         network = data.get("network") or {}
 
-        info = DeviceInfo(
+        # Pass every field to the constructor: since HA 2026.12 DeviceInfo is a
+        # dataclass and item assignment (info["key"] = ...) is deprecated
+        # (stops working in 2027.12). Optional fields are left out when the
+        # device has not reported them, so the registry keeps its last value.
+        optional: dict[str, Any] = {}
+        if mac := network.get("mac"):
+            optional["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
+        if ip_address := network.get("ipAddress"):
+            optional["configuration_url"] = f"http://{ip_address}"
+
+        return DeviceInfo(
             identifiers={(DOMAIN, self._device_id)},
             name=self._device_name,
             manufacturer="Heatit",
             model="WiFi6 Thermostat",
             sw_version=data.get("firmware"),
+            **optional,
         )
-        if mac := network.get("mac"):
-            info["connections"] = {(CONNECTION_NETWORK_MAC, mac)}
-        if ip_address := network.get("ipAddress"):
-            info["configuration_url"] = f"http://{ip_address}"
-        return info
