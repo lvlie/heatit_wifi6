@@ -47,6 +47,8 @@ This software is a third-party integration and is not affiliated with, maintaine
 * **Energy meter:** Reset the kWh meter by sending a DELETE request to `/api/reset/kwh` on the device.
 
 ## Version History
+* **1.4.1**
+    * Device info is built in a single `DeviceInfo(...)` call. Home Assistant 2026.12 turned `DeviceInfo` into a dataclass and deprecated setting its keys afterwards (`info["connections"] = ...`), which logged two warnings at every startup and stops working in 2027.12.
 * **1.4.0**
     * Requires Home Assistant 2026.11 or newer.
     * Climate entity uses the `native_temperature_unit`, `native_current_temperature` and `native_target_temperature` properties. Home Assistant 2026.11 deprecated the old names (they stop working in 2027.11) and logged a warning for this integration at every startup.
