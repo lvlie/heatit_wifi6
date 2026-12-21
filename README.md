@@ -1,5 +1,12 @@
 # Heatit WiFi6 Integration for Home Assistant
 
+> [!WARNING]
+> **This thermostat is not local-only. It needs an internet connection to keep working, even with this integration.**
+>
+> We blocked a Heatit WiFi6 (firmware 2.26) from the internet and kept only local access for Home Assistant. Its local API kept answering, but every reading froze: floor temperature, power and energy stayed at the same values for almost two weeks. They started updating again soon after internet access was restored. Schedules set in the Heatit app also appear to run from Heatit's cloud and stopped while the thermostat was offline.
+>
+> If you want a thermostat that works fully locally, without a cloud connection, this one is probably not for you. See [Internet access required](#internet-access-required) below.
+
 This integration provides support for Heatit WiFi6 thermostats in Home Assistant.
 The device is also sold under various other names depending on the region, such as "Älytermostaatti Pistesarjat WiFi6" in Finland.
 
@@ -31,6 +38,17 @@ This software is a third-party integration and is not affiliated with, maintaine
 4. Enter a descriptive name for your device.
 5. Enter the local IP address of the thermostat (e.g., `http://192.168.1.50`).
 6. Submit the configuration.
+
+## Internet access required
+Although Home Assistant talks to the thermostat over your local network (`local_polling`), the thermostat itself depends on Heatit's cloud:
+
+* **Readings freeze without internet.** On a thermostat blocked from the internet by a firewall, `/api/status` kept responding, but the temperature, power and energy values stayed frozen until internet access was restored. Home Assistant then shows stale values that look valid.
+* **App schedules run from the cloud.** Schedules set in the Heatit app are not visible in or settable through the local API, and they stopped running while the thermostat was offline.
+* **The app needs it too.** The Heatit app reaches the thermostat through the cloud, so it cannot see or configure a thermostat that has no internet access.
+
+If you put the thermostat on an isolated IoT network, allow it outbound internet access. If you want schedules that work without the cloud, use Home Assistant automations that set the HVAC mode and target temperature through this integration. Its readings may still freeze without internet access, though.
+
+This was observed on one thermostat running firmware 2.26. Other firmware versions may behave differently.
 
 ## Features & Usage
 * **Climate entity:** Heat / Cool / Off modes, target temperature, and an Eco preset.
