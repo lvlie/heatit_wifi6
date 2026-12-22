@@ -113,5 +113,8 @@ This was observed on one thermostat running firmware 2.26. Other firmware versio
 * **0.9.3**
     * Initial Release
 
+## Credits
+This integration was originally written by [mattik-gh](https://github.com/mattik-gh/heatit_wifi6). This repository started as a fork of that work and is now maintained separately. Please report problems with this version in [its own issue tracker](https://github.com/lvlie/heatit_wifi6/issues).
+
 ## License
 This software is licensed under the [MIT License](LICENSE.md).
