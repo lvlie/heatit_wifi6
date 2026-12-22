@@ -14,8 +14,11 @@ from homeassistant.const import CONF_NAME, EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import HeatitWiFi6ConfigEntry
+from .coordinator import HeatitWiFi6ConfigEntry, HeatitWiFi6Coordinator
 from .entity import HeatitWiFi6Entity
+
+# Read-only platform: the coordinator does the polling.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -56,10 +59,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the Heatit WiFi6 binary sensors from a config entry."""
-    data = entry.runtime_data
     name = entry.data[CONF_NAME]
     async_add_entities(
-        HeatitWiFi6BinarySensor(data.coordinator, name, data.device_id, description)
+        HeatitWiFi6BinarySensor(entry.runtime_data, name, description)
         for description in BINARY_SENSOR_DESCRIPTIONS
     )
 
@@ -71,15 +73,14 @@ class HeatitWiFi6BinarySensor(HeatitWiFi6Entity, BinarySensorEntity):
 
     def __init__(
         self,
-        coordinator,
+        coordinator: HeatitWiFi6Coordinator,
         device_name: str,
-        device_id: str,
         description: HeatitWiFi6BinarySensorEntityDescription,
     ) -> None:
         """Initialize the binary sensor."""
-        super().__init__(coordinator, device_name, device_id)
+        super().__init__(coordinator, device_name)
         self.entity_description = description
-        self._attr_unique_id = f"heatit_wifi6_{device_id}_{description.key}"
+        self._attr_unique_id = f"heatit_wifi6_{self._device_id}_{description.key}"
 
     @property
     def is_on(self) -> bool | None:

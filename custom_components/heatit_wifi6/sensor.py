@@ -1,6 +1,7 @@
 """Sensor platform for the Heatit WiFi6 thermostat."""
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -13,6 +14,7 @@ from homeassistant.components.sensor import (
 )
 from homeassistant.const import (
     CONF_NAME,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
     EntityCategory,
     UnitOfEnergy,
     UnitOfPower,
@@ -21,8 +23,11 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import HeatitWiFi6ConfigEntry
+from .coordinator import HeatitWiFi6ConfigEntry, HeatitWiFi6Coordinator
 from .entity import HeatitWiFi6Entity
+
+# Read-only platform: the coordinator does the polling.
+PARALLEL_UPDATES = 0
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -57,8 +62,11 @@ def _target_temperature(data: dict[str, Any]) -> float | None:
     return None
 
 
-def _wifi_signal(data: dict[str, Any]) -> str | None:
-    return (data.get("network") or {}).get("wifiSignalStrength")
+def _wifi_signal(data: dict[str, Any]) -> int | None:
+    """Return the signal strength, which is reported as text ("-63dBm")."""
+    value = (data.get("network") or {}).get("wifiSignalStrength")
+    match = re.match(r"\s*(-?\d+)", str(value))
+    return int(match[1]) if match else None
 
 
 SENSOR_DESCRIPTIONS: tuple[HeatitWiFi6SensorEntityDescription, ...] = (
@@ -151,6 +159,9 @@ SENSOR_DESCRIPTIONS: tuple[HeatitWiFi6SensorEntityDescription, ...] = (
     HeatitWiFi6SensorEntityDescription(
         key="wifi_signal_strength",
         translation_key="wifi_signal_strength",
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=_wifi_signal,
@@ -164,10 +175,9 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the Heatit WiFi6 sensors from a config entry."""
-    data = entry.runtime_data
     name = entry.data[CONF_NAME]
     async_add_entities(
-        HeatitWiFi6Sensor(data.coordinator, name, data.device_id, description)
+        HeatitWiFi6Sensor(entry.runtime_data, name, description)
         for description in SENSOR_DESCRIPTIONS
     )
 
@@ -179,15 +189,14 @@ class HeatitWiFi6Sensor(HeatitWiFi6Entity, SensorEntity):
 
     def __init__(
         self,
-        coordinator,
+        coordinator: HeatitWiFi6Coordinator,
         device_name: str,
-        device_id: str,
         description: HeatitWiFi6SensorEntityDescription,
     ) -> None:
         """Initialize the sensor."""
-        super().__init__(coordinator, device_name, device_id)
+        super().__init__(coordinator, device_name)
         self.entity_description = description
-        self._attr_unique_id = f"heatit_wifi6_{device_id}_{description.key}"
+        self._attr_unique_id = f"heatit_wifi6_{self._device_id}_{description.key}"
 
     @property
     def native_value(self) -> Any:

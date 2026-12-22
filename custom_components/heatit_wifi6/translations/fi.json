@@ -6,7 +6,10 @@
          "unknown": "Tuntematon virhe."
       },
       "abort": {
-         "already_configured": "Tämä Heatit-laite on jo konfiguroitu."
+         "already_configured": "Tämä Heatit-laite on jo konfiguroitu.",
+         "cannot_connect": "Yhteys termostaattiin epäonnistui.",
+         "reconfigure_successful": "Osoite on muutettu.",
+         "wrong_device": "Tästä osoitteesta vastasi eri termostaatti."
       },
       "step": {
          "user": {
@@ -15,6 +18,20 @@
             "data": {
                "name": "Nimi",
                "host": "Laitteen perus-URL (esim. http://192.168.10.5)"
+            },
+            "data_description": {
+               "name": "Käytetään laitteen nimenä Home Assistantissa.",
+               "host": "Termostaatin IP-osoite tai isäntänimi lähiverkossa, esim. 192.168.10.5."
+            }
+         },
+         "reconfigure": {
+            "title": "Muuta osoitetta",
+            "description": "Anna termostaatin uusi osoite.",
+            "data": {
+               "host": "Laitteen perus-URL (esim. http://192.168.10.5)"
+            },
+            "data_description": {
+               "host": "Termostaatin IP-osoite tai isäntänimi lähiverkossa, esim. 192.168.10.5."
             }
          }
       }
@@ -62,6 +79,11 @@
          "wifi_signal_strength": {
             "name": "WiFi-signaalin voimakkuus"
          }
+      }
+   },
+   "exceptions": {
+      "command_failed": {
+         "message": "Termostaatti ei suorittanut komentoa: {error}"
       }
    }
 }
