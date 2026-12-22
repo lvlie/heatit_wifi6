@@ -4,29 +4,26 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceInfo
-from homeassistant.helpers.update_coordinator import (
-    CoordinatorEntity,
-    DataUpdateCoordinator,
-)
+from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
+from .coordinator import HeatitWiFi6Coordinator
 
 
-class HeatitWiFi6Entity(CoordinatorEntity[DataUpdateCoordinator[dict[str, Any]]]):
+class HeatitWiFi6Entity(CoordinatorEntity[HeatitWiFi6Coordinator]):
     """Base entity that ties Heatit entities to a single device."""
 
     _attr_has_entity_name = True
 
     def __init__(
         self,
-        coordinator: DataUpdateCoordinator[dict[str, Any]],
+        coordinator: HeatitWiFi6Coordinator,
         device_name: str,
-        device_id: str,
     ) -> None:
         """Initialize the base entity."""
         super().__init__(coordinator)
         self._device_name = device_name
-        self._device_id = device_id
+        self._device_id = coordinator.device_id
 
     @property
     def available(self) -> bool:

@@ -39,6 +39,14 @@ This software is a third-party integration and is not affiliated with, maintaine
 5. Enter the local IP address of the thermostat (e.g., `http://192.168.1.50`).
 6. Submit the configuration.
 
+### Changing the address
+If the thermostat gets a new IP address, Home Assistant normally picks it up by itself (through DHCP discovery). To change the address by hand, go to **Settings** -> **Devices & Services** -> **Heatit WiFi6**, open the three dots menu of the thermostat and select **Reconfigure**.
+
+## Removal
+1. Go to **Settings** -> **Devices & Services** -> **Heatit WiFi6**.
+2. Open the three dots menu of the thermostat and select **Delete**. The thermostat itself keeps its settings.
+3. To remove the integration as well, delete it in HACS, or delete the `custom_components/heatit_wifi6` folder if you installed it manually. Then restart Home Assistant.
+
 ## Internet access required
 Although Home Assistant talks to the thermostat over your local network (`local_polling`), the thermostat itself depends on Heatit's cloud:
 
@@ -52,6 +60,10 @@ This was observed on one thermostat running firmware 2.26. Other firmware versio
 
 ## Features & Usage
 * **Climate entity:** Heat / Cool / Off modes, target temperature, and an Eco preset.
+* **Temperature while off:** Setting a temperature while the thermostat is off changes the heating setpoint and leaves it off. Include `hvac_mode` in `climate.set_temperature` to turn it on in the same action.
+* **Temperature limits:** With a floor, internal or external sensor, the climate entity uses the matching minimum and maximum limits set on the thermostat. A temperature outside them gives an error.
+* **Failed commands:** An action fails with an error if the thermostat cannot be reached or rejects the command.
+* **Diagnostics:** Download diagnostics from the device page for bug reports. IDs, names and network details are left out.
 * **Sensor modes:** Supports Floor, Internal, and External sensor modes. The climate entity's current temperature automatically reflects the active sensor mode.
 * **Sensors (enabled by default):** Current temperature, target temperature, power, and energy.
 * **Sensors (disabled by default, enable per-entity if needed):**
@@ -65,6 +77,14 @@ This was observed on one thermostat running firmware 2.26. Other firmware versio
 * **Energy meter:** Reset the kWh meter by sending a DELETE request to `/api/reset/kwh` on the device.
 
 ## Version History
+* **1.5.0**
+    * Fixed: changing the temperature shortly after switching to or from Eco could overwrite the wrong setpoint, because the thermostat reports its old mode for a while.
+    * Fixed: setting a temperature while the thermostat is off was ignored, also with `hvac_mode` in the same action. While off, the climate entity now shows the heating setpoint.
+    * Fixed: temperatures above the thermostat's own limit were lowered without notice. The climate entity now uses the limits set on the thermostat.
+    * Fixed: failed commands were only logged. They now raise an error, after at most about 22 seconds instead of about 90.
+    * **Changed:** the WiFi signal strength sensor is now a number in dBm (`-63`) instead of text (`-63dBm`). Update templates that use it.
+    * Added: reconfigure flow, automatic update of a changed IP address, and diagnostics.
+    * Logo files moved to `brand/`, where Home Assistant looks for them.
 * **1.4.1**
     * Device info is built in a single `DeviceInfo(...)` call. Home Assistant 2026.12 turned `DeviceInfo` into a dataclass and deprecated setting its keys afterwards (`info["connections"] = ...`), which logged two warnings at every startup and stops working in 2027.12.
 * **1.4.0**
@@ -92,6 +112,9 @@ This was observed on one thermostat running firmware 2.26. Other firmware versio
     * Current temperature is now dynamically based on the **sensorMode** configured on the device (Floor, Internal, or External).
 * **0.9.3**
     * Initial Release
+
+## Credits
+This integration was originally written by [mattik-gh](https://github.com/mattik-gh/heatit_wifi6). This repository started as a fork of that work and is now maintained separately. Please report problems with this version in [its own issue tracker](https://github.com/lvlie/heatit_wifi6/issues).
 
 ## License
 This software is licensed under the [MIT License](LICENSE.md).

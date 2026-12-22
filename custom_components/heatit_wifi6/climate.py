@@ -5,6 +5,7 @@ import logging
 from typing import Any
 
 from homeassistant.components.climate import (
+    ATTR_HVAC_MODE,
     ATTR_TEMPERATURE,
     PRESET_ECO,
     PRESET_NONE,
@@ -17,11 +18,13 @@ from homeassistant.const import CONF_NAME, UnitOfTemperature
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import HeatitWiFi6ConfigEntry
-from .api import HeatitWiFi6API
+from .coordinator import HeatitWiFi6ConfigEntry, HeatitWiFi6Coordinator
 from .entity import HeatitWiFi6Entity
 
 _LOGGER = logging.getLogger(__name__)
+
+# Send commands to the thermostat one at a time.
+PARALLEL_UPDATES = 1
 
 OPERATING_MODE_OFF = 0
 OPERATING_MODE_HEAT = 1
@@ -34,6 +37,22 @@ SETPOINT_BY_OPERATING_MODE = {
     OPERATING_MODE_ECO: "ecoSetpoint",
 }
 
+OPERATING_MODE_BY_HVAC_MODE = {
+    HVACMode.OFF: OPERATING_MODE_OFF,
+    HVACMode.HEAT: OPERATING_MODE_HEAT,
+    HVACMode.COOL: OPERATING_MODE_COOL,
+}
+
+# The thermostat silently lowers or raises a setpoint outside these limits. Only
+# sensor modes that use a single sensor are listed. In the combined modes the
+# floor limit guards the floor, and may not apply to the setpoint.
+LIMITS_BY_SENSOR_MODE = {
+    0: ("floorMinimumTemperatureLimit", "floorMaximumTemperatureLimit"),
+    1: ("internalMinimumTemperatureLimit", "internalMaximumTemperatureLimit"),
+    3: ("externalMinimumTemperatureLimit", "externalMaximumTemperatureLimit"),
+}
+DEFAULT_LIMITS = (5.0, 40.0)
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -41,18 +60,8 @@ async def async_setup_entry(
     async_add_entities: AddEntitiesCallback,
 ) -> None:
     """Set up the Heatit WiFi6 climate entity from a config entry."""
-    data = entry.runtime_data
     name = entry.data[CONF_NAME]
-    async_add_entities(
-        [
-            HeatitWiFi6Thermostat(
-                data.coordinator,
-                data.api,
-                name,
-                data.device_id,
-            )
-        ]
-    )
+    async_add_entities([HeatitWiFi6Thermostat(entry.runtime_data, name)])
     _LOGGER.info(
         "Heatit WiFi6 climate entity for %s added to the list of entities", name
     )
@@ -71,21 +80,12 @@ class HeatitWiFi6Thermostat(HeatitWiFi6Entity, ClimateEntity):
     )
     _attr_hvac_modes = [HVACMode.OFF, HVACMode.HEAT, HVACMode.COOL]
     _attr_preset_modes = [PRESET_NONE, PRESET_ECO]
-    _attr_min_temp = 5
-    _attr_max_temp = 40
     _attr_target_temperature_step = 0.5
 
-    def __init__(
-        self,
-        coordinator,
-        api: HeatitWiFi6API,
-        device_name: str,
-        device_id: str,
-    ) -> None:
+    def __init__(self, coordinator: HeatitWiFi6Coordinator, device_name: str) -> None:
         """Initialize the thermostat entity."""
-        super().__init__(coordinator, device_name, device_id)
-        self._api = api
-        self._attr_unique_id = f"heatit_wifi6_{device_id}"
+        super().__init__(coordinator, device_name)
+        self._attr_unique_id = f"heatit_wifi6_{self._device_id}"
 
     def _parameters(self) -> dict[str, Any]:
         data = self.coordinator.data or {}
@@ -106,12 +106,30 @@ class HeatitWiFi6Thermostat(HeatitWiFi6Entity, ClimateEntity):
 
     @property
     def native_target_temperature(self) -> float | None:
-        """Return setpoint corresponding to the active operating mode."""
+        """Return the setpoint of the active mode, or of heating while off."""
         params = self._parameters()
-        key = SETPOINT_BY_OPERATING_MODE.get(params.get("operatingMode"))
-        if key is None:
-            return None
-        return params.get(key)
+        return params.get(
+            SETPOINT_BY_OPERATING_MODE.get(
+                params.get("operatingMode"), "heatingSetpoint"
+            )
+        )
+
+    def _limit(self, index: int) -> float:
+        """Return the lower (0) or upper (1) limit for the setpoint."""
+        params = self._parameters()
+        keys = LIMITS_BY_SENSOR_MODE.get(params.get("sensorMode"))
+        value = params.get(keys[index]) if keys else None
+        return DEFAULT_LIMITS[index] if value is None else value
+
+    @property
+    def min_temp(self) -> float:
+        """Return the lowest setpoint the thermostat accepts."""
+        return self._limit(0)
+
+    @property
+    def max_temp(self) -> float:
+        """Return the highest setpoint the thermostat accepts."""
+        return self._limit(1)
 
     @property
     def hvac_mode(self) -> HVACMode | None:
@@ -138,63 +156,31 @@ class HeatitWiFi6Thermostat(HeatitWiFi6Entity, ClimateEntity):
         return PRESET_NONE
 
     async def async_set_temperature(self, **kwargs: Any) -> None:
-        """Set a new target temperature."""
-        if self.hvac_mode == HVACMode.OFF:
-            _LOGGER.warning(
-                "Cannot set target temperature for %s while device is OFF",
-                self._device_name,
-            )
-            return
+        """Set a new target temperature, and the HVAC mode if one is given."""
+        hvac_mode: HVACMode | None = kwargs.get(ATTR_HVAC_MODE)
+        if hvac_mode is not None and hvac_mode != self.hvac_mode:
+            await self.async_set_hvac_mode(hvac_mode)
 
-        temperature = kwargs.get(ATTR_TEMPERATURE)
-        if temperature is None:
-            _LOGGER.error("No temperature provided to async_set_temperature")
-            return
-
-        operating_mode = self._parameters().get("operatingMode")
-        param = SETPOINT_BY_OPERATING_MODE.get(operating_mode)
-        if param is None:
-            _LOGGER.error(
-                "Cannot set temperature: unsupported operating mode %s",
-                operating_mode,
-            )
-            return
-
-        if await self._api.set_parameter(param, temperature):
-            params = self.coordinator.data.setdefault("parameters", {})
-            params[param] = temperature
-            self.async_write_ha_state()
-            await self.coordinator.async_request_refresh()
+        # While off, change the setpoint that heating will start with.
+        parameter = SETPOINT_BY_OPERATING_MODE.get(
+            self._parameters().get("operatingMode"), "heatingSetpoint"
+        )
+        await self.coordinator.async_set_parameter(
+            parameter, kwargs[ATTR_TEMPERATURE]
+        )
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Switch between eco and normal heating modes."""
-        if preset_mode == PRESET_ECO:
-            await self._api.set_parameter("operatingMode", OPERATING_MODE_ECO)
-        elif preset_mode in (PRESET_NONE, None):
-            await self._api.set_parameter("operatingMode", OPERATING_MODE_HEAT)
-        else:
-            _LOGGER.warning("Unsupported preset_mode: %s", preset_mode)
-            return
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_set_parameter(
+            "operatingMode",
+            OPERATING_MODE_ECO if preset_mode == PRESET_ECO else OPERATING_MODE_HEAT,
+        )
 
     async def async_set_hvac_mode(self, hvac_mode: HVACMode) -> None:
         """Set the device's HVAC mode."""
-        operating_mode = self._hvac_mode_to_heatit_operatingmode(hvac_mode)
-        if operating_mode is None:
-            _LOGGER.error("Unsupported HVACMode: %s", hvac_mode)
-            return
-        if await self._api.set_parameter("operatingMode", operating_mode):
-            await self.coordinator.async_request_refresh()
-
-    @staticmethod
-    def _hvac_mode_to_heatit_operatingmode(mode: HVACMode) -> int | None:
-        if mode == HVACMode.OFF:
-            return OPERATING_MODE_OFF
-        if mode == HVACMode.HEAT:
-            return OPERATING_MODE_HEAT
-        if mode == HVACMode.COOL:
-            return OPERATING_MODE_COOL
-        return None
+        await self.coordinator.async_set_parameter(
+            "operatingMode", OPERATING_MODE_BY_HVAC_MODE[hvac_mode]
+        )
 
     @staticmethod
     def _heatit_operatingmode_to_hvac_mode(operating_mode: int | None) -> HVACMode | None:

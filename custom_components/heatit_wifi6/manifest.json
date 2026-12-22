@@ -1,14 +1,15 @@
 {
   "domain": "heatit_wifi6",
   "name": "Heatit WiFi6 Thermostat",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "config_flow": true,
-  "documentation": "https://github.com/mattik-gh/heatit_wifi6",
+  "documentation": "https://github.com/lvlie/heatit_wifi6",
   "dependencies": ["network"],
+  "dhcp": [{ "registered_devices": true }],
   "requirements": [],
-  "codeowners": ["@mattik-gh"],
+  "codeowners": ["@lvlie"],
   "integration_type": "device",
   "iot_class": "local_polling",
   "quality_scale": "bronze",
-  "issue_tracker": "https://github.com/mattik-gh/heatit_wifi6/issues"
+  "issue_tracker": "https://github.com/lvlie/heatit_wifi6/issues"
 }
