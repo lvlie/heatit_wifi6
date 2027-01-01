@@ -1,4 +1,5 @@
 """Diagnostics support for the Heatit WiFi6 integration."""
+
 from __future__ import annotations
 
 from typing import Any

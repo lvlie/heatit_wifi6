@@ -1,19 +1,41 @@
+# Cadence and shape kept in sync with lvlie/ha-ghostfolio so both Home
+# Assistant integrations are maintained the same way.
 version: 2
+
 updates:
-  - package-ecosystem: "github-actions"
+  # Keep the workflow actions current; a single grouped PR per month.
+  - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: "monthly"
-      day: "monday"
+      interval: monthly
+      day: monday
       time: "06:00"
-      timezone: "Europe/Amsterdam"
+      timezone: Europe/Amsterdam
     open-pull-requests-limit: 5
-    commit-message:
-      prefix: "ci"
     labels:
-      - "dependencies"
-      - "github-actions"
+      - dependencies
+      - github-actions
+    commit-message:
+      prefix: ci
     groups:
       actions:
         patterns:
           - "*"
+
+  # requirements_test.txt pins the Home Assistant version the unit tests run
+  # against, so these PRs move the tested core version forward. Compatibility
+  # with upcoming releases is covered separately by the monthly
+  # stable/beta/dev sweep in test.yml.
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: monthly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Amsterdam
+    open-pull-requests-limit: 5
+    labels:
+      - dependencies
+      - python
+    commit-message:
+      prefix: build

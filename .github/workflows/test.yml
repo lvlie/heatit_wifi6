@@ -1,166 +1,134 @@
-name: Integration Tests
+name: test
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
-  # Monthly compatibility sweep against beta / dev to catch upstream HA breakage
-  # before it lands in stable. Runs on the 1st of every month at 06:00 UTC.
+  # Monthly compatibility sweep against HA beta / dev to catch upstream
+  # breakage before it lands in stable. 1st of every month at 06:00 UTC.
   schedule:
-    - cron: '0 6 1 * *'
+    - cron: "0 6 1 * *"
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Keep in sync with the Python version required by the homeassistant pin in
+  # requirements_test.txt.
+  DEFAULT_PYTHON: "3.14"
+
 jobs:
-  unit:
-    name: unit tests
+  lint:
+    name: Lint (pre-commit)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.14'
+          python-version: ${{ env.DEFAULT_PYTHON }}
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+      - run: pip install pre-commit
+      - run: pre-commit run --all-files --show-diff-on-failure --color=always
 
-      - name: Install dependencies
-        run: pip install -r tests/requirements.txt
-
-      - name: Run unit tests
-        run: python -m pytest
-
-  test:
-    name: test (HA ${{ matrix.ha_version }})
+  unit:
+    name: Unit tests
     runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.DEFAULT_PYTHON }}
+          cache: pip
+          cache-dependency-path: requirements_test.txt
+      - run: pip install -r requirements_test.txt
+      - name: Apply Home Assistant's own dependency pins
+        # pip never reads homeassistant/package_constraints.txt, so Home
+        # Assistant's transitive dependencies resolve to their newest release
+        # instead of the one the pinned core was tested against. Re-resolving
+        # under those constraints is what Home Assistant's own CI does, and it
+        # keeps this job pinned to a dependency set that core supports.
+        run: |
+          constraints=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          echo "Constraining with $constraints"
+          pip install -c "$constraints" -r requirements_test.txt
+          python -c 'from importlib.metadata import version; print("homeassistant", version("homeassistant"))'
+      - name: Run pytest against a real Home Assistant core
+        run: pytest --cov --cov-report=term-missing --cov-report=xml
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
+
+  integration-test:
+    name: HA ${{ matrix.ha_version }} + mocked thermostat
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # PRs and pushes to main test against `stable` only. Scheduled runs
-        # and manual dispatches also test `beta` and `dev` to surface
-        # upcoming HA breakage.
+        # Pushes and pull requests test against `stable` only. Scheduled runs
+        # and manual dispatches also test `beta` and `dev` to surface upcoming
+        # Home Assistant breakage before it reaches users.
         ha_version: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["stable","beta","dev"]' || '["stable"]') }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/setup-python@v7
         with:
-          node-version: 22
+          python-version: ${{ env.DEFAULT_PYTHON }}
 
-      - name: Start Mock API
+      - name: Start the mocked thermostat
         run: |
-          npx -y @stoplight/prism-cli mock custom_components/heatit_wifi6/docs/Heatit_WiFi6_OpenAPI_v70.yaml -p 4010 &
-          sleep 5
+          python tests/stack/mock_thermostat.py --port 4010 > mock.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:4010/api/status >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          echo "::error::The mocked thermostat did not start"
+          cat mock.log
+          exit 1
 
-      - name: Set up Home Assistant Config
+      - name: Stage Home Assistant config with the integration loaded
         run: |
-          mkdir -p ha_config/custom_components
-          cp -r custom_components/heatit_wifi6 ha_config/custom_components/
-          cat << 'CONF' > ha_config/configuration.yaml
-          default_config:
-          logger:
-            default: info
-            logs:
-              custom_components.heatit_wifi6: debug
+          python tests/stack/setup_ha_config.py \
+            --config-dir ha_config \
+            --host http://127.0.0.1:4010
 
-          automation:
-            - alias: "Test HVAC Mode on Startup"
-              trigger:
-                - platform: homeassistant
-                  event: start
-              action:
-                - delay: "00:00:10"
-                - service: climate.set_hvac_mode
-                  target:
-                    entity_id: climate.mocked_heatit_thermostat
-                  data:
-                    hvac_mode: heat
-          CONF
-
-      - name: Start Home Assistant Container
+      - name: Start Home Assistant ${{ matrix.ha_version }}
         run: |
-          # Create an empty core.config_entries to inject our mock setup
-          mkdir -p ha_config/.storage
-          cat << 'ENTRIES' > ha_config/.storage/core.config_entries
-          {
-            "version": 1,
-            "minor_version": 4,
-            "key": "core.config_entries",
-            "data": {
-              "entries": [
-                {
-                  "entry_id": "e0b8a1c9d4f211ee9c270242ac120002",
-                  "version": 1,
-                  "minor_version": 1,
-                  "domain": "heatit_wifi6",
-                  "title": "Mocked Heatit Thermostat",
-                  "data": {
-                    "host": "http://127.0.0.1:4010",
-                    "name": "Mocked Heatit Thermostat"
-                  },
-                  "options": {},
-                  "pref_disable_new_entities": false,
-                  "pref_disable_polling": false,
-                  "source": "user",
-                  "unique_id": null,
-                  "disabled_by": null,
-                  "created_at": "2024-01-01T00:00:00.000000+00:00",
-                  "modified_at": "2024-01-01T00:00:00.000000+00:00",
-                  "discovery_keys": {}
-                }
-              ]
-            }
-          }
-          ENTRIES
-
-          cat << 'TRUSTED' >> ha_config/configuration.yaml
-          homeassistant:
-            auth_providers:
-              - type: trusted_networks
-                trusted_networks:
-                  - 127.0.0.0/8
-                  - ::1
-                  - fd00::/8
-                  - 172.16.0.0/12
-                  - 192.168.0.0/16
-                  - 10.0.0.0/8
-                allow_bypass_login: true
-          TRUSTED
-
-          # Start HA
+          # Host networking so the container reaches the mock on
+          # 127.0.0.1:4010, the address the staged config entry uses.
           docker run -d \
             --name homeassistant \
             --network host \
-            -v $(pwd)/ha_config:/config \
+            -v "$(pwd)/ha_config:/config" \
             ghcr.io/home-assistant/home-assistant:${{ matrix.ha_version }}
 
-          echo "Waiting for Home Assistant to start (HA ${{ matrix.ha_version }})..."
-          # Wait up to 60s for HA to be responsive
-          for i in {1..12}; do
-            if curl -s http://localhost:8123/api/ > /dev/null; then
-              echo "Home Assistant is up!"
-              break
-            fi
-            sleep 5
-          done
+      - name: Verify the integration loaded, fetched data and sent a command
+        run: python tests/stack/check_logs.py ha_config/home-assistant.log --wait 300
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install Python dependencies
-        run: pip install requests
-
-      - name: Run Integration Tests
-        run: python3 tests/test_integration.py
-
-      - name: Dump Home Assistant logs on failure
+      - name: Dump logs on failure
         if: failure()
         run: |
           echo "----- docker logs homeassistant -----"
-          docker logs homeassistant || true
-          echo "----- ha_config/home-assistant.log -----"
-          cat ha_config/home-assistant.log 2>/dev/null || echo "(no log file)"
+          docker logs homeassistant 2>&1 | tail -n 200 || true
+          echo "----- mocked thermostat -----"
+          tail -n 100 mock.log || true
+
+      - name: Upload Home Assistant log
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: home-assistant-log-${{ matrix.ha_version }}
+          path: ha_config/home-assistant.log
+          if-no-files-found: ignore

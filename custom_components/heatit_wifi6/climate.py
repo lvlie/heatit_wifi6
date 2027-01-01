@@ -1,4 +1,5 @@
 """Climate platform for the Heatit WiFi6 thermostat."""
+
 from __future__ import annotations
 
 import logging
@@ -165,9 +166,7 @@ class HeatitWiFi6Thermostat(HeatitWiFi6Entity, ClimateEntity):
         parameter = SETPOINT_BY_OPERATING_MODE.get(
             self._parameters().get("operatingMode"), "heatingSetpoint"
         )
-        await self.coordinator.async_set_parameter(
-            parameter, kwargs[ATTR_TEMPERATURE]
-        )
+        await self.coordinator.async_set_parameter(parameter, kwargs[ATTR_TEMPERATURE])
 
     async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Switch between eco and normal heating modes."""
@@ -183,7 +182,9 @@ class HeatitWiFi6Thermostat(HeatitWiFi6Entity, ClimateEntity):
         )
 
     @staticmethod
-    def _heatit_operatingmode_to_hvac_mode(operating_mode: int | None) -> HVACMode | None:
+    def _heatit_operatingmode_to_hvac_mode(
+        operating_mode: int | None,
+    ) -> HVACMode | None:
         # 0 = Off, 1 = Heat, 2 = Cool, 3 = Eco (Heat with Eco setpoint)
         if operating_mode == OPERATING_MODE_OFF:
             return HVACMode.OFF

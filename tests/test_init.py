@@ -1,10 +1,11 @@
 """Tests for setup, sensors and diagnostics."""
+
 import json
 
-import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 from homeassistant.loader import async_get_integration
+import pytest
 
 from custom_components.heatit_wifi6.diagnostics import (
     async_get_config_entry_diagnostics,
