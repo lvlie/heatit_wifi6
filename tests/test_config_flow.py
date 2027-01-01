@@ -1,7 +1,8 @@
 """Tests for the config flow."""
-import pytest
+
 from homeassistant.config_entries import SOURCE_DHCP, SOURCE_RECONFIGURE, SOURCE_USER
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
+import pytest
 
 from custom_components.heatit_wifi6 import config_flow
 from custom_components.heatit_wifi6.config_flow import _normalize_host
@@ -14,9 +15,7 @@ async def start(hass, **user_input):
         DOMAIN, context={"source": SOURCE_USER}
     )
     assert result["type"] == "form"
-    return await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input
-    )
+    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input)
 
 
 @pytest.mark.parametrize(

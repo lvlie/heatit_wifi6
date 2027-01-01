@@ -1,9 +1,10 @@
 """Sensor platform for the Heatit WiFi6 thermostat."""
+
 from __future__ import annotations
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
+import re
 from typing import Any
 
 from homeassistant.components.sensor import (
@@ -200,6 +201,7 @@ class HeatitWiFi6Sensor(HeatitWiFi6Entity, SensorEntity):
 
     @property
     def native_value(self) -> Any:
+        """Return the value reported by the thermostat."""
         data = self.coordinator.data
         if not data:
             return None

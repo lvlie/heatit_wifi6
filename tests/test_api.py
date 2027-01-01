@@ -1,4 +1,5 @@
 """Tests for the HTTP client."""
+
 import aiohttp
 import pytest
 
@@ -62,5 +63,5 @@ async def test_reset_device(api, thermostat):
     thermostat.write_response = {"status": "success"}
     await api.reset_device("kwh")
     assert thermostat.writes == [{"DELETE": "/api/reset/kwh"}]
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="everything"):
         await api.reset_device("everything")

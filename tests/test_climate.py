@@ -1,8 +1,9 @@
 """Tests for the climate entity."""
+
 import asyncio
 
-import pytest
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+import pytest
 
 from .conftest import CLIMATE
 
@@ -115,7 +116,9 @@ async def test_temperature_above_limit_is_refused(hass, thermostat, entry):
 @pytest.mark.parametrize(
     ("sensor_mode", "max_temp"), [(0, 28), (1, 40), (2, 40), (3, 35), (4, 40), (5, 40)]
 )
-async def test_limits_follow_sensor_mode(hass, thermostat, entry, sensor_mode, max_temp):
+async def test_limits_follow_sensor_mode(
+    hass, thermostat, entry, sensor_mode, max_temp
+):
     thermostat.parameters["sensorMode"] = sensor_mode
     thermostat.parameters["internalMaximumTemperatureLimit"] = 40
     await entry.runtime_data.async_refresh()

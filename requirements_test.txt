@@ -1,0 +1,14 @@
+# Test toolchain for the Heatit WiFi6 custom integration.
+#
+# tests/conftest.py starts a real Home Assistant core itself.
+# pytest-homeassistant-custom-component is not used: it lags behind core, and
+# at the time of writing ships a release older than this integration requires.
+#
+# Dependabot keeps these pins current; when Home Assistant needs a newer
+# Python, bump `DEFAULT_PYTHON` in .github/workflows/test.yml to match. CI also
+# applies the dependency versions core ships in
+# homeassistant/package_constraints.txt; do the same locally (see README).
+homeassistant==2026.12.4
+pytest==9.2.0
+pytest-asyncio==1.5.0
+pytest-cov==7.1.0

@@ -1,4 +1,5 @@
 """Constants for the Heatit WiFi6 integration."""
+
 from typing import Final
 
 DOMAIN: Final = "heatit_wifi6"

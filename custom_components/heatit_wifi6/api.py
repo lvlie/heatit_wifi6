@@ -1,4 +1,5 @@
 """HTTP client for the Heatit WiFi6 thermostat REST API."""
+
 from __future__ import annotations
 
 import asyncio
@@ -31,6 +32,7 @@ class HeatitWiFi6API:
     """Thin async wrapper around the thermostat's HTTP API."""
 
     def __init__(self, host: str, session: aiohttp.ClientSession) -> None:
+        """Initialize the client for one thermostat."""
         self._host = host.rstrip("/")
         self._session = session
 
@@ -40,7 +42,7 @@ class HeatitWiFi6API:
         endpoint: str,
         *,
         json_body: dict[str, Any] | None = None,
-        timeout: float = 5,
+        timeout_seconds: float = 5,
         retries: int = 0,
     ) -> dict[str, Any]:
         """Send an HTTP request and return the JSON object in the answer.
@@ -49,7 +51,7 @@ class HeatitWiFi6API:
         good or bad, is final.
         """
         url = f"{self._host}{endpoint}"
-        client_timeout = aiohttp.ClientTimeout(total=timeout)
+        client_timeout = aiohttp.ClientTimeout(total=timeout_seconds)
 
         attempt = 0
         while True:
@@ -98,7 +100,11 @@ class HeatitWiFi6API:
         """Update a single thermostat parameter."""
         _LOGGER.debug("set_parameter(%s, %s)", parameter, value)
         response = await self._request(
-            "POST", API_PARAMETERS, json_body={parameter: value}, timeout=10, retries=1
+            "POST",
+            API_PARAMETERS,
+            json_body={parameter: value},
+            timeout_seconds=10,
+            retries=1,
         )
         self._check_success(f"set_parameter({parameter}, {value})", response)
 

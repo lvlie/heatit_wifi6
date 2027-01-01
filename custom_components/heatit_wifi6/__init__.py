@@ -1,4 +1,5 @@
 """The Heatit WiFi6 integration."""
+
 from __future__ import annotations
 
 from homeassistant.const import CONF_HOST, Platform
@@ -15,9 +16,7 @@ PLATFORMS: list[Platform] = [
 ]
 
 
-async def async_setup_entry(
-    hass: HomeAssistant, entry: HeatitWiFi6ConfigEntry
-) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: HeatitWiFi6ConfigEntry) -> bool:
     """Set up Heatit WiFi6 from a config entry."""
     api = HeatitWiFi6API(entry.data[CONF_HOST], async_get_clientsession(hass))
     coordinator = HeatitWiFi6Coordinator(hass, entry, api)

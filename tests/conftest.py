@@ -1,4 +1,5 @@
 """Fixtures: a real Home Assistant core and a fake thermostat it talks to."""
+
 from __future__ import annotations
 
 import copy
@@ -6,14 +7,16 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-import pytest
 from aiohttp import web
 from homeassistant import bootstrap, config_entries, loader
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+import pytest
 
-from custom_components.heatit_wifi6 import api as heatit_api
-from custom_components.heatit_wifi6 import coordinator as heatit_coordinator
+from custom_components.heatit_wifi6 import (
+    api as heatit_api,
+    coordinator as heatit_coordinator,
+)
 
 DOMAIN = "heatit_wifi6"
 DEVICE_ID = "device-1"
@@ -139,9 +142,7 @@ async def entry(hass, thermostat):
     return await setup_entry(hass, thermostat.url)
 
 
-async def setup_entry(
-    hass: HomeAssistant, host: str
-) -> config_entries.ConfigEntry:
+async def setup_entry(hass: HomeAssistant, host: str) -> config_entries.ConfigEntry:
     """Add and set up a config entry."""
     entry = config_entries.ConfigEntry(
         version=1,

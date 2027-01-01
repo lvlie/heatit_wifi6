@@ -1,4 +1,5 @@
 """Binary sensor platform for the Heatit WiFi6 thermostat."""
+
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -84,6 +85,7 @@ class HeatitWiFi6BinarySensor(HeatitWiFi6Entity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
+        """Return the state reported by the thermostat."""
         data = self.coordinator.data
         if not data:
             return None

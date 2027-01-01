@@ -1,9 +1,10 @@
 """Data update coordinator for the Heatit WiFi6 integration."""
+
 from __future__ import annotations
 
-import logging
 from datetime import datetime, timedelta
-from typing import Any, TypeAlias
+import logging
+from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -23,7 +24,7 @@ SETTLE_TIME = 30
 # First refresh after a write, to pick up side effects such as the relay state.
 REFRESH_DELAY = 5
 
-HeatitWiFi6ConfigEntry: TypeAlias = "ConfigEntry[HeatitWiFi6Coordinator]"
+type HeatitWiFi6ConfigEntry = ConfigEntry[HeatitWiFi6Coordinator]
 
 
 class HeatitWiFi6Coordinator(DataUpdateCoordinator[dict[str, Any]]):
