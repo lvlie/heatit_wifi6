@@ -1,15 +1,15 @@
 {
   "domain": "heatit_wifi6",
   "name": "Heatit WiFi6 Thermostat",
-  "version": "1.5.0",
+  "codeowners": ["@lvlie"],
   "config_flow": true,
-  "documentation": "https://github.com/lvlie/heatit_wifi6",
   "dependencies": ["network"],
   "dhcp": [{ "registered_devices": true }],
-  "requirements": [],
-  "codeowners": ["@lvlie"],
+  "documentation": "https://github.com/lvlie/heatit_wifi6",
   "integration_type": "device",
   "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/lvlie/heatit_wifi6/issues",
   "quality_scale": "bronze",
-  "issue_tracker": "https://github.com/lvlie/heatit_wifi6/issues"
+  "requirements": [],
+  "version": "1.5.0"
 }
